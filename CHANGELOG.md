@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.11.4] - 2026-11-29
+
 ### Added
 
 - Additional test coverage confirming `ReverseGeocodeCache.get` never caches
