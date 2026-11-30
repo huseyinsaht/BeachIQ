@@ -4,6 +4,9 @@ Taken from `develop` once a week (Sunday evening). Latest:
 
 ![latest](latest.png)
 
+## 2026-11-30
+<img src="screenshots/2026-11-30.png" width="300">
+
 ## 2026-11-22
 <img src="screenshots/2026-11-22.png" width="300">
 
