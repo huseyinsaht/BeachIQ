@@ -4,6 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('uvBandFor', () {
     final cases = <({String description, double uvIndex, UvBand expected})>[
+      (
+        description: 'an out-of-range negative reading (-1)',
+        uvIndex: -1,
+        expected: UvBand.low,
+      ),
       (description: 'the middle of low (0)', uvIndex: 0, expected: UvBand.low),
       (description: 'the middle of low (2)', uvIndex: 2, expected: UvBand.low),
       (

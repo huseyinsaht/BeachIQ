@@ -5,8 +5,22 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2026.11.4] - 2026-11-29
+
 ### Added
 
+- Additional test coverage confirming `ReverseGeocodeCache.get` never caches
+  an empty or whitespace-only fetched name, so the next lookup re-fetches
+  instead of replaying it (#466)
+- Additional test coverage for `DepthCache`'s `approximate` field round-trip
+  (both `true` and `false`) and its fallback to `true` for a cache entry
+  written before that field existed (#467)
+- Additional test coverage for `BathymetryService` treating a depth value
+  encoded as the string `"NaN"` or `"Infinity"` as no data, never a
+  fabricated depth (#468)
+- Additional test coverage for the exact 999 m/1000 m boundary where an
+  amenity marker's tapped-info distance label switches from meters to
+  kilometers (#469)
 - Additional test coverage for `GeocodingService.search`'s exact
   minimum-query-length boundary and its handling of a non-list `results`
   value (#470)
