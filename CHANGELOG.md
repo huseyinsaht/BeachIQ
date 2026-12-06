@@ -5,6 +5,11 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- Additional test coverage for `uvBandFor` handling an out-of-range negative
+  UV index reading (#478)
+
 ## [2026.11.4] - 2026-11-29
 
 ### Added
