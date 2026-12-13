@@ -9,6 +9,15 @@ All notable changes to this project are documented here. Format loosely follows
 
 - Additional test coverage for `uvBandFor` handling an out-of-range negative
   UV index reading (#478)
+- Additional test coverage for `BeachCache`'s defensive amenity-parsing
+  branches, which drop a single corrupt amenity (an unrecognized `kind`, or
+  non-numeric `latitude`/`longitude`) instead of throwing and failing the
+  whole cached beach list (#481)
+
+### Changed
+
+- Refreshed `pubspec.lock` to pick up newer resolvable transitive dependency
+  versions; no application code changed (#480)
 
 ## [2026.11.4] - 2026-11-29
 
