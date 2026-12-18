@@ -190,5 +190,40 @@ void main() {
         expect(text.overflow, isNot(TextOverflow.ellipsis));
       },
     );
+
+    testWidgets(
+      'given an entry, exposes one semantics node reading day, verdict and '
+      'high/low temperature together (issue #483)',
+      (tester) async {
+        await pumpApp(
+          tester,
+          Material(
+            child: DailyOutlookList(
+              now: DateTime(2026, 7, 1),
+              entries: [
+                DailyOutlookEntry(
+                  date: DateTime(2026, 7, 1),
+                  verdict: const SwimVerdict(
+                    SwimSuitabilityLevel.good,
+                    'Calm seas — good time for a swim.',
+                  ),
+                  highTemperature: 28.0,
+                  lowTemperature: 20.0,
+                ),
+              ],
+              formatTemperature: (value) =>
+                  value == null ? '--°' : '${value.round()}°C',
+            ),
+          ),
+        );
+
+        expect(
+          find.bySemanticsLabel(
+            'Today: Calm seas — good time for a swim., high 28°C, low 20°C',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
