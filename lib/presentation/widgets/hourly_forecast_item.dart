@@ -94,6 +94,7 @@ class HourlyForecastItem extends StatelessWidget {
     required this.icon,
     required this.temperature,
     this.time,
+    this.conditionDescription,
   });
 
   /// e.g. "Now", "3PM".
@@ -105,6 +106,13 @@ class HourlyForecastItem extends StatelessWidget {
   /// icon variant (see class doc). Defaults to the real clock when null.
   final DateTime? time;
 
+  /// A human-readable weather condition (e.g. `weatherCodeDescription`'s
+  /// "Partly Cloudy") read out alongside [timeLabel] and [temperature] as
+  /// one semantics node, e.g. "3PM: Partly Cloudy, 28°C". Null adds no
+  /// semantics node, matching `HourlyMetricChart`'s `semanticLabel`
+  /// pattern from issue #438.
+  final String? conditionDescription;
+
   static const _textSecondary = Color(0xFF8B93A6);
 
   bool get _isDay {
@@ -115,7 +123,7 @@ class HourlyForecastItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = styleForWeatherIcon(icon, isDay: _isDay);
-    return Column(
+    final column = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
@@ -154,6 +162,14 @@ class HourlyForecastItem extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (conditionDescription == null) {
+      return column;
+    }
+    return Semantics(
+      label: '$timeLabel: $conditionDescription, $temperature',
+      excludeSemantics: true,
+      child: column,
     );
   }
 }

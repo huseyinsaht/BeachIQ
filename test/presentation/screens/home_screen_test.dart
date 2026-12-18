@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:beachiq/data/models/depth_profile.dart';
 import 'package:beachiq/data/models/sea_condition.dart';
+import 'package:beachiq/data/models/weather_code.dart';
 import 'package:beachiq/data/models/weather_condition.dart';
 import 'package:beachiq/data/repositories/marine_repository.dart';
 import 'package:beachiq/data/repositories/weather_repository.dart';
@@ -2466,6 +2467,53 @@ void main() {
 
         expect(find.byType(CircularProgressIndicator), findsNothing);
         expect(find.byType(HourlyForecastItem), findsOneWidget);
+      },
+    );
+  });
+
+  group('HomeScreen hourly forecast semantics (issue #484)', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    testWidgets(
+      'given an hourly entry, passes a real weatherCodeDescription through '
+      'to HourlyForecastItem, exposed as one semantics node',
+      (tester) async {
+        final weatherProvider = await aLoadedWeatherProvider(
+          aWeatherCondition(
+            hourly: [
+              aWeatherHourly(
+                time: DateTime(2026, 7, 1, 12),
+                weatherCode: 3,
+                temperature: 28,
+              ),
+            ],
+          ),
+        );
+        final sheetController = DraggableScrollableController();
+
+        await pumpApp(
+          tester,
+          HomeScreen(
+            weatherProvider: weatherProvider,
+            now: () => DateTime(2026, 7, 1, 12),
+            sheetController: sheetController,
+          ),
+        );
+        await expandSheet(tester, sheetController);
+
+        final item = tester.widget<HourlyForecastItem>(
+          find.byType(HourlyForecastItem).first,
+        );
+        expect(item.conditionDescription, weatherCodeDescription(3));
+        expect(
+          find.bySemanticsLabel(
+            '${item.timeLabel}: ${item.conditionDescription}, '
+            '${item.temperature}',
+          ),
+          findsOneWidget,
+        );
       },
     );
   });

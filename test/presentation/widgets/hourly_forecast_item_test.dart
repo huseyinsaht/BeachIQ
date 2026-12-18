@@ -297,4 +297,42 @@ void main() {
     );
     expect(stack.clipBehavior, Clip.none);
   });
+
+  testWidgets(
+    'given a conditionDescription, exposes one semantics node combining '
+    'time, condition and temperature (issue #484)',
+    (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          HourlyForecastItem(
+            timeLabel: '3PM',
+            icon: Icons.wb_cloudy,
+            temperature: '28°',
+            time: DateTime(2024, 6, 15, 15),
+            conditionDescription: 'Partly Cloudy',
+          ),
+        ),
+      );
+
+      expect(find.bySemanticsLabel('3PM: Partly Cloudy, 28°'), findsOneWidget);
+    },
+  );
+
+  testWidgets('given no conditionDescription, adds no semantics node and still '
+      'renders (issue #484)', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        HourlyForecastItem(
+          timeLabel: '3PM',
+          icon: Icons.wb_cloudy,
+          temperature: '28°',
+          time: DateTime(2024, 6, 15, 15),
+        ),
+      ),
+    );
+
+    expect(find.bySemanticsLabel('3PM: Partly Cloudy, 28°'), findsNothing);
+    expect(find.text('3PM'), findsOneWidget);
+    expect(find.text('28°'), findsOneWidget);
+  });
 }
