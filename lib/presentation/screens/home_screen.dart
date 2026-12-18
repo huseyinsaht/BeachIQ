@@ -1829,6 +1829,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       unitSystem,
                     ),
                     time: entry.time,
+                    conditionDescription: weatherCodeDescription(
+                      entry.weatherCode,
+                    ),
                   );
                 },
               ),
