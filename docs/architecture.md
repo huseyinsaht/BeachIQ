@@ -481,7 +481,10 @@ Reusable widgets built against `docs/design.md`:
   2×2 stat grid and the separate `SeaConditionsRow` widget (removed).
 - `HourlyForecastItem` (`hourly_forecast_item.dart`) — time label + colored weather
   icon (day/night variant chosen from the entry's own `time`, not the device clock) +
-  bold temperature, used in the Home screen's scrollable hourly row.
+  bold temperature, used in the Home screen's scrollable hourly row. An optional
+  `conditionDescription` (e.g. `weatherCodeDescription(entry.weatherCode)`, passed by
+  `HomeScreen`) wraps the whole item in one `Semantics` node reading "3PM: Partly
+  Cloudy, 28°C"; null keeps today's behavior with no added node (#486).
 - `SearchField` (`search_field.dart`) — the rounded "paper" search input.
 - `LocationMapCard` (`location_map_card.dart`) — the rounded "paper" map card: a real
   `FlutterMap` (OpenStreetMap tiles), a docked bottom location bar. Owns its own
@@ -625,7 +628,9 @@ Reusable widgets built against `docs/design.md`:
   day, else a three-letter weekday name), a swim-verdict icon/color via
   `paletteForVerdict`, the verdict's full message (no line cap — it wraps onto as many
   lines as it needs), and the day's high/low temperature (pre-formatted by the caller,
-  so the widget itself stays unit-agnostic). A plain `Column`, not its own scroll view.
+  so the widget itself stays unit-agnostic). Each row is wrapped in one `Semantics`
+  node combining the day label, verdict message, and high/low temperature into a
+  single announcement (#485). A plain `Column`, not its own scroll view.
   Issue #289 moved this section off Home onto the dedicated `ForecastScreen` (see
   below), whose body is already one `SingleChildScrollView`.
 

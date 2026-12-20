@@ -7,6 +7,12 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Added
 
+- Screen-reader semantics for the 7-14 day outlook list: each day's row (day
+  label, swim-verdict message, high/low temperature) is now read as one
+  combined announcement instead of separate, disconnected text (#485)
+- Screen-reader semantics for the Home screen's hourly forecast row: each
+  hour is now read as one combined announcement ("3PM: Partly Cloudy,
+  28°C") instead of separate, disconnected text (#486)
 - Additional test coverage for `uvBandFor` handling an out-of-range negative
   UV index reading (#478)
 - Additional test coverage for `BeachCache`'s defensive amenity-parsing
