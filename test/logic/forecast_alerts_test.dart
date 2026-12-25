@@ -217,6 +217,24 @@ void main() {
         },
       );
 
+      test('given waves rising just under ${waveRiseThresholdM}m within an '
+          'hour without crossing a threshold, buildForecastAlerts -> no '
+          'waves alert', () {
+        final sea = [
+          aSeaHourly(time: h(9), waveHeight: 0.2),
+          // +0.29, just under waveRiseThresholdM, still < 0.6
+          aSeaHourly(time: h(10), waveHeight: 0.2 + waveRiseThresholdM - 0.01),
+        ];
+
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: sea,
+          now: now,
+        );
+
+        expect(alerts, isEmpty);
+      });
+
       test('given waves crossing the moderate or high threshold, '
           'buildForecastAlerts -> a waves alert with matching severity', () {
         final moderateCrossing = buildForecastAlerts(

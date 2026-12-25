@@ -94,40 +94,47 @@ class _DailyOutlookRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = paletteForVerdict(entry.verdict.level);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: Text(
-              dayLabel,
-              style: const TextStyle(color: _textPrimary, fontSize: 14),
+    return Semantics(
+      label:
+          '$dayLabel: ${entry.verdict.message}, high '
+          '${formatTemperature(entry.highTemperature)}, low '
+          '${formatTemperature(entry.lowTemperature)}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 48,
+              child: Text(
+                dayLabel,
+                style: const TextStyle(color: _textPrimary, fontSize: 14),
+              ),
             ),
-          ),
-          Icon(palette.icon, size: 18, color: palette.gradientEnd),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              entry.verdict.message,
-              style: const TextStyle(color: _textSecondary, fontSize: 12),
+            Icon(palette.icon, size: 18, color: palette.gradientEnd),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                entry.verdict.message,
+                style: const TextStyle(color: _textSecondary, fontSize: 12),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            formatTemperature(entry.highTemperature),
-            style: const TextStyle(
-              color: _textPrimary,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+            const SizedBox(width: 10),
+            Text(
+              formatTemperature(entry.highTemperature),
+              style: const TextStyle(
+                color: _textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            formatTemperature(entry.lowTemperature),
-            style: const TextStyle(color: _textSecondary, fontSize: 14),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Text(
+              formatTemperature(entry.lowTemperature),
+              style: const TextStyle(color: _textSecondary, fontSize: 14),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -7,6 +7,40 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Added
 
+- Screen-reader semantics for the 7-14 day outlook list: each day's row (day
+  label, swim-verdict message, high/low temperature) is now read as one
+  combined announcement instead of separate, disconnected text (#485)
+- Screen-reader semantics for the Home screen's hourly forecast row: each
+  hour is now read as one combined announcement ("3PM: Partly Cloudy,
+  28°C") instead of separate, disconnected text (#486)
+- Additional test coverage for `uvBandFor` handling an out-of-range negative
+  UV index reading (#478)
+- Additional test coverage for `BeachCache`'s defensive amenity-parsing
+  branches, which drop a single corrupt amenity (an unrecognized `kind`, or
+  non-numeric `latitude`/`longitude`) instead of throwing and failing the
+  whole cached beach list (#481)
+
+### Changed
+
+- Refreshed `pubspec.lock` to pick up newer resolvable transitive dependency
+  versions; no application code changed (#480)
+
+## [2026.11.4] - 2026-11-29
+
+### Added
+
+- Additional test coverage confirming `ReverseGeocodeCache.get` never caches
+  an empty or whitespace-only fetched name, so the next lookup re-fetches
+  instead of replaying it (#466)
+- Additional test coverage for `DepthCache`'s `approximate` field round-trip
+  (both `true` and `false`) and its fallback to `true` for a cache entry
+  written before that field existed (#467)
+- Additional test coverage for `BathymetryService` treating a depth value
+  encoded as the string `"NaN"` or `"Infinity"` as no data, never a
+  fabricated depth (#468)
+- Additional test coverage for the exact 999 m/1000 m boundary where an
+  amenity marker's tapped-info distance label switches from meters to
+  kilometers (#469)
 - Additional test coverage for `GeocodingService.search`'s exact
   minimum-query-length boundary and its handling of a non-list `results`
   value (#470)

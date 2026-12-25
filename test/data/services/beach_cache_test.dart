@@ -551,5 +551,123 @@ void main() {
       expect(result.beaches.single.name, 'Stale Enum Beach');
       expect(result.beaches.single.fee, BeachFee.unknown);
     });
+
+    test('a cache entry with an amenity whose kind matches no known '
+        'AmenityKind drops that amenity instead of throwing, keeping the '
+        'rest of the beach intact', () async {
+      final sharedPrefs = await prefs();
+      final cache = BeachCache(sharedPrefs);
+      final key = cache.gridKeyFor(36.90, 30.65);
+
+      // Simulates an amenity "kind" from a since-removed/renamed enum
+      // constant, which no longer matches any AmenityKind.values entry.
+      await sharedPrefs.setString(
+        key,
+        json.encode({
+          'fetchedAt': DateTime.now().toIso8601String(),
+          'beaches': [
+            {
+              'name': 'Unknown Amenity Kind Beach',
+              'city': 'Test City',
+              'latitude': 36.90,
+              'longitude': 30.65,
+              'surface': null,
+              'hasLifeguard': null,
+              'fee': 'unknown',
+              'hasShower': false,
+              'hasToilets': false,
+              'hasChangingRoom': false,
+              'hasParking': false,
+              'hasCafe': false,
+              'hasBeachResort': false,
+              'geometry': null,
+              'amenities': [
+                {
+                  'kind': 'lighthouse',
+                  'latitude': 36.901,
+                  'longitude': 30.651,
+                  'name': null,
+                },
+                {
+                  'kind': 'shower',
+                  'latitude': 36.902,
+                  'longitude': 30.652,
+                  'name': null,
+                },
+              ],
+            },
+          ],
+        }),
+      );
+
+      final result = await cache.get(
+        latitude: 36.90,
+        longitude: 30.65,
+        fetch: () async =>
+            fail('fetch should not be called; this entry is not stale'),
+      );
+
+      expect(result.beaches.single.name, 'Unknown Amenity Kind Beach');
+      expect(result.beaches.single.amenities.length, 1);
+      expect(result.beaches.single.amenities.single.kind, AmenityKind.shower);
+    });
+
+    test('a cache entry with an amenity whose latitude/longitude is not a '
+        'number drops that amenity instead of throwing, keeping the rest of '
+        'the beach intact', () async {
+      final sharedPrefs = await prefs();
+      final cache = BeachCache(sharedPrefs);
+      final key = cache.gridKeyFor(36.90, 30.65);
+
+      await sharedPrefs.setString(
+        key,
+        json.encode({
+          'fetchedAt': DateTime.now().toIso8601String(),
+          'beaches': [
+            {
+              'name': 'Bad Amenity Coordinates Beach',
+              'city': 'Test City',
+              'latitude': 36.90,
+              'longitude': 30.65,
+              'surface': null,
+              'hasLifeguard': null,
+              'fee': 'unknown',
+              'hasShower': false,
+              'hasToilets': false,
+              'hasChangingRoom': false,
+              'hasParking': false,
+              'hasCafe': false,
+              'hasBeachResort': false,
+              'geometry': null,
+              'amenities': [
+                {
+                  'kind': 'shower',
+                  'latitude': 'not-a-number',
+                  'longitude': 30.651,
+                  'name': null,
+                },
+                {
+                  'kind': 'toilets',
+                  'latitude': 36.902,
+                  'longitude': 30.652,
+                  'name': null,
+                },
+              ],
+            },
+          ],
+        }),
+      );
+
+      final result = await cache.get(
+        latitude: 36.90,
+        longitude: 30.65,
+        fetch: () async =>
+            fail('fetch should not be called; this entry is not stale'),
+      );
+
+      expect(result.beaches.single.name, 'Bad Amenity Coordinates Beach');
+      expect(result.beaches.single.amenities.length, 1);
+      expect(result.beaches.single.amenities.single.kind, AmenityKind.toilets);
+    });
   });
 }
