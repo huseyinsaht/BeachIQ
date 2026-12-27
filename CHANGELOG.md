@@ -19,6 +19,9 @@ All notable changes to this project are documented here. Format loosely follows
   branches, which drop a single corrupt amenity (an unrecognized `kind`, or
   non-numeric `latitude`/`longitude`) instead of throwing and failing the
   whole cached beach list (#481)
+- Additional test coverage for the waves forecast-alert rule's rise check,
+  covering a rise just under the threshold that must not trigger an alert
+  (#488)
 
 ### Changed
 
