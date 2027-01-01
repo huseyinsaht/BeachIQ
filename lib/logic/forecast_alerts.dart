@@ -2,6 +2,7 @@ import 'package:beachiq/data/models/sea_condition.dart';
 import 'package:beachiq/data/models/weather_condition.dart';
 
 import 'swim_suitability.dart';
+import 'wave_shore_relation.dart';
 
 /// What a [ForecastAlert] is about.
 enum ForecastAlertType { wind, waves, clouds, rain, current }
@@ -118,14 +119,15 @@ const _maxCurrentHourStaleness = Duration(hours: 1);
 ///
 /// Current rule scope: the owner's 2026-10-01 update to issue #168 asks for
 /// a current alert when the current "turns `awayFromShore`" OR its speed
-/// rises by a documented threshold. Only the speed-rise half is
-/// implemented here — classifying a current direction as `awayFromShore`
-/// needs the shore-relative classifier from issue #164 (a beach's seaward
-/// bearing compared against [SeaHourly.currentDirection]), which does not
-/// exist in this codebase yet (#164 is still open, itself waiting on #163).
-/// Per this repo's "never invent a value" rule (see #164's own acceptance
-/// criteria), that half is deferred to a follow-up PR once #164 lands,
-/// rather than guessed at here.
+/// rises by a documented threshold. Both halves are implemented: the
+/// speed-rise rule compares [SeaHourly.currentVelocity] hour-to-hour, and
+/// the direction rule (issue #490) classifies [SeaHourly.currentDirection]
+/// with [classifyDirection] against the optional [seawardBearingDegrees] —
+/// the same shore-relative classifier issue #164 added — and fires on the
+/// transition into [ShoreRelation.awayFromShore]. A `null`
+/// [seawardBearingDegrees] (no beach geometry/amenities to derive one from)
+/// reproduces the pre-#490 behavior exactly: no direction alert, same as
+/// before.
 ///
 /// Issue #229: when [daylight] is non-empty, drops any alert whose window
 /// is not entirely inside one of its sunrise-sunset pairs — a night-time
@@ -145,6 +147,7 @@ List<ForecastAlert> buildForecastAlerts({
   required List<WeatherHourly> weather,
   required List<SeaHourly> sea,
   List<DaylightWindow> daylight = const [],
+  double? seawardBearingDegrees,
   DateTime? now,
 }) {
   final effectiveNow = now ?? DateTime.now();
@@ -191,6 +194,17 @@ List<ForecastAlert> buildForecastAlerts({
         twoBack?.currentVelocity,
         prev.currentVelocity,
         curr.currentVelocity,
+      ),
+    ),
+    ..._collectAlerts<SeaHourly>(
+      hourly: sea,
+      timeOf: (h) => h.time,
+      type: ForecastAlertType.current,
+      now: effectiveNow,
+      evaluate: (twoBack, prev, curr) => _evaluateCurrentDirection(
+        prev.currentDirection,
+        curr.currentDirection,
+        seawardBearingDegrees,
       ),
     ),
   ];
@@ -242,6 +256,7 @@ bool _isInsideAnyDaylightWindow(
 ForecastAlert? buildNextHourNote({
   required List<WeatherHourly> weather,
   required List<SeaHourly> sea,
+  double? seawardBearingDegrees,
   DateTime? now,
 }) {
   final effectiveNow = now ?? DateTime.now();
@@ -317,6 +332,16 @@ ForecastAlert? buildNextHourNote({
       curr.currentVelocity,
     ),
   );
+  collect<SeaHourly>(
+    hourly: sea,
+    timeOf: (h) => h.time,
+    type: ForecastAlertType.current,
+    evaluate: (twoBack, prev, curr) => _evaluateCurrentDirection(
+      prev.currentDirection,
+      curr.currentDirection,
+      seawardBearingDegrees,
+    ),
+  );
 
   if (candidates.isEmpty) return null;
 
@@ -364,6 +389,7 @@ enum _Reason {
   rainCrossModerate,
   rainCrossHigh,
   currentRise,
+  currentAwayFromShore,
 }
 
 typedef _Trigger = ({ForecastAlertSeverity severity, _Reason reason});
@@ -424,13 +450,12 @@ _Trigger? _evaluateWaves(double? prev, double? curr) {
   return null;
 }
 
-/// Current rule: a rise of >= [currentRiseThresholdKmh] within a 2-hour
-/// window (same two-hour lookback as [_evaluateWind]). There is no
+/// Current speed rule: a rise of >= [currentRiseThresholdKmh] within a
+/// 2-hour window (same two-hour lookback as [_evaluateWind]). There is no
 /// crossing-a-threshold variant — `swim_suitability.dart` has no current
 /// speed bands to reuse, unlike wind/waves/rain. This only covers the
-/// "its speed rises" half of the owner's current-alert request; the
-/// "turns `awayFromShore`" half needs #164's shore-relation classifier,
-/// not implemented here (see the doc comment on [buildForecastAlerts]). A
+/// "its speed rises" half of the owner's current-alert request; see
+/// [_evaluateCurrentDirection] for the "turns `awayFromShore`" half. A
 /// `null` reading on either side means "no data to compare" — current data
 /// is commonly absent close to shore — so it is skipped, never treated as
 /// 0 km/h.
@@ -447,6 +472,52 @@ _Trigger? _evaluateCurrent(double? twoBack, double? prev, double? curr) {
     return (
       severity: ForecastAlertSeverity.moderate,
       reason: _Reason.currentRise,
+    );
+  }
+  return null;
+}
+
+/// Current direction rule (issue #490, finishing #168's other half): a
+/// `high`-severity alert exactly when the current's direction of travel
+/// transitions from anything else into [ShoreRelation.awayFromShore]
+/// between the previous hour and this one — a drift-out/rip-current risk
+/// heads-up, the same shore-relative classification `home_screen.dart`'s
+/// Sea section already shows for "now". Unlike [_evaluateCurrent] this
+/// looks only at the immediate previous hour (no 2-hour lookback): a
+/// transition either happens between consecutive hours or it doesn't,
+/// there is no equivalent of a "rise spread across two hours" for a
+/// discrete classification.
+///
+/// Staying `awayFromShore` across further hours without a fresh
+/// transition does not re-trigger (handled by [_collectAlerts]'s run
+/// merging, same as every other rule here). A `null` [seawardBearingDegrees]
+/// (no beach geometry/amenities for the selected location) or a `null`
+/// current direction on either hour skips the check — never invents a
+/// direction or a relation.
+_Trigger? _evaluateCurrentDirection(
+  double? prevDirection,
+  double? currDirection,
+  double? seawardBearingDegrees,
+) {
+  if (seawardBearingDegrees == null) return null;
+  if (prevDirection == null || currDirection == null) return null;
+
+  final prevRelation = classifyDirection(
+    degrees: prevDirection,
+    convention: DirectionConvention.flowingToward,
+    seawardBearingDegrees: seawardBearingDegrees,
+  );
+  final currRelation = classifyDirection(
+    degrees: currDirection,
+    convention: DirectionConvention.flowingToward,
+    seawardBearingDegrees: seawardBearingDegrees,
+  );
+
+  if (currRelation == ShoreRelation.awayFromShore &&
+      prevRelation != ShoreRelation.awayFromShore) {
+    return (
+      severity: ForecastAlertSeverity.high,
+      reason: _Reason.currentAwayFromShore,
     );
   }
   return null;
@@ -708,6 +779,9 @@ String _messageFor(_Reason reason, DateTime start, DateTime end, DateTime now) {
           'a cover.';
     case _Reason.currentRise:
       return 'Current picks up $between.';
+    case _Reason.currentAwayFromShore:
+      return 'Current turns away from shore $between — drift-out risk, '
+          'stay close!';
   }
 }
 
