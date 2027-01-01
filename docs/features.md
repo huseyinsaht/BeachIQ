@@ -158,8 +158,10 @@ for now (no entitlement system exists yet).
 - OpenStreetMap attribution is shown on the map, as required by OSM's license.
 - Screen-reader semantics (labels and, where tappable, a tap action) are present on
   several key widgets — the OSM attribution credit, `BeachResultCard`'s info lines,
-  the swim suggestion pill, and amenity markers — so VoiceOver/TalkBack users get a
-  meaningful announcement instead of silence or raw layout.
+  the swim suggestion pill, amenity markers, each row of the 7-14 day outlook list,
+  and each hour of the Home screen's hourly forecast row — so VoiceOver/TalkBack
+  users get a meaningful, combined announcement instead of silence or disconnected
+  text.
 - Every metric detail screen's hourly chart (wind speed, wind gusts, pressure, rain
   chance, UV index, water temperature, wave height, current speed) and the
   water-depth detail screen's seabed depth profile chart also announce a short

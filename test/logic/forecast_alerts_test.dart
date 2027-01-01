@@ -217,6 +217,24 @@ void main() {
         },
       );
 
+      test('given waves rising just under ${waveRiseThresholdM}m within an '
+          'hour without crossing a threshold, buildForecastAlerts -> no '
+          'waves alert', () {
+        final sea = [
+          aSeaHourly(time: h(9), waveHeight: 0.2),
+          // +0.29, just under waveRiseThresholdM, still < 0.6
+          aSeaHourly(time: h(10), waveHeight: 0.2 + waveRiseThresholdM - 0.01),
+        ];
+
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: sea,
+          now: now,
+        );
+
+        expect(alerts, isEmpty);
+      });
+
       test('given waves crossing the moderate or high threshold, '
           'buildForecastAlerts -> a waves alert with matching severity', () {
         final moderateCrossing = buildForecastAlerts(
@@ -398,6 +416,200 @@ void main() {
         );
 
         expect(alerts, isEmpty);
+      });
+    });
+
+    group('current direction rule (issue #490)', () {
+      // Seaward bearing of 90° (due east): awayFromShore is ~45-135°,
+      // towardShore is ~225-315°, alongShore is everything else.
+      const seaward = 90.0;
+
+      test('given the current direction transitions into awayFromShore, '
+          'buildForecastAlerts -> one high alert window (merged across '
+          'consecutive still-away hours, not one per hour)', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            aSeaHourly(time: h(9), currentDirection: 0), // alongShore
+            aSeaHourly(time: h(10), currentDirection: 90), // -> awayFromShore
+            aSeaHourly(time: h(11), currentDirection: 90), // still away
+            aSeaHourly(time: h(12), currentDirection: 90), // still away
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, hasLength(1));
+        expect(alerts.single.type, ForecastAlertType.current);
+        expect(alerts.single.severity, ForecastAlertSeverity.high);
+        expect(alerts.single.start, h(9));
+        expect(alerts.single.end, h(10));
+      });
+
+      test('given the current direction stays awayFromShore throughout with '
+          'no fresh transition, buildForecastAlerts -> no alert', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            aSeaHourly(time: h(9), currentDirection: 90),
+            aSeaHourly(time: h(10), currentDirection: 90),
+            aSeaHourly(time: h(11), currentDirection: 90),
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, isEmpty);
+      });
+
+      test('given a transition into towardShore, buildForecastAlerts -> no '
+          'current-direction alert', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            aSeaHourly(time: h(9), currentDirection: 90), // awayFromShore
+            aSeaHourly(time: h(10), currentDirection: 270), // towardShore
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, isEmpty);
+      });
+
+      test('given a transition into alongShore, buildForecastAlerts -> no '
+          'current-direction alert', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            aSeaHourly(time: h(9), currentDirection: 270), // towardShore
+            aSeaHourly(time: h(10), currentDirection: 0), // alongShore
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, isEmpty);
+      });
+
+      test('given a transition that lands exactly on the '
+          'shoreRelationThresholdDegrees boundary (45° off the seaward '
+          'bearing), buildForecastAlerts -> the boundary value itself '
+          'counts as awayFromShore (classifyDirection\'s inclusive <=45 '
+          'comparison)', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            // 46° off seaward(90) -> alongShore.
+            aSeaHourly(time: h(9), currentDirection: 136),
+            // exactly 45° off seaward(90) -> awayFromShore (inclusive).
+            aSeaHourly(time: h(10), currentDirection: 135),
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, hasLength(1));
+        expect(alerts.single.type, ForecastAlertType.current);
+        expect(alerts.single.severity, ForecastAlertSeverity.high);
+      });
+
+      test('given a transition one degree past the '
+          'shoreRelationThresholdDegrees boundary (46° off the seaward '
+          'bearing, leaving awayFromShore for alongShore), '
+          'buildForecastAlerts -> no current-direction alert', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            // exactly 45° off seaward(90) -> awayFromShore (inclusive).
+            aSeaHourly(time: h(9), currentDirection: 135),
+            // 46° off seaward(90) -> alongShore.
+            aSeaHourly(time: h(10), currentDirection: 136),
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, isEmpty);
+      });
+
+      test('given seawardBearingDegrees is null, buildForecastAlerts -> no '
+          'away-from-shore alert and the speed-rise rule is unaffected', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            aSeaHourly(time: h(9), currentDirection: 0, currentVelocity: 1.0),
+            aSeaHourly(
+              time: h(10),
+              currentDirection: 90, // would be awayFromShore if not null
+              currentVelocity: 3.5, // +2.5, still triggers the rise rule
+            ),
+          ],
+          now: now, // seawardBearingDegrees omitted -> null
+        );
+
+        expect(alerts, hasLength(1));
+        expect(alerts.single.type, ForecastAlertType.current);
+        expect(alerts.single.severity, ForecastAlertSeverity.moderate);
+      });
+
+      test(
+        'given a null current direction on either side, '
+        'buildForecastAlerts -> that hour is skipped, never treated as 0°',
+        () {
+          final prevNull = buildForecastAlerts(
+            weather: const [],
+            sea: [
+              aSeaHourly(time: h(9)), // currentDirection null
+              aSeaHourly(time: h(10), currentDirection: 90),
+            ],
+            seawardBearingDegrees: seaward,
+            now: now,
+          );
+          expect(prevNull, isEmpty);
+
+          final currNull = buildForecastAlerts(
+            weather: const [],
+            sea: [
+              aSeaHourly(time: h(9), currentDirection: 0),
+              aSeaHourly(time: h(10)), // currentDirection null
+            ],
+            seawardBearingDegrees: seaward,
+            now: now,
+          );
+          expect(currNull, isEmpty);
+        },
+      );
+
+      test('given both a direction transition into awayFromShore and a '
+          'speed rise in the same hour window, buildForecastAlerts -> two '
+          'distinct alerts', () {
+        final alerts = buildForecastAlerts(
+          weather: const [],
+          sea: [
+            aSeaHourly(time: h(9), currentDirection: 0, currentVelocity: 1.0),
+            aSeaHourly(
+              time: h(10),
+              currentDirection: 90, // -> awayFromShore
+              currentVelocity: 3.5, // +2.5, also crosses the rise threshold
+            ),
+          ],
+          seawardBearingDegrees: seaward,
+          now: now,
+        );
+
+        expect(alerts, hasLength(2));
+        expect(
+          alerts.map((a) => a.severity),
+          containsAll([
+            ForecastAlertSeverity.moderate,
+            ForecastAlertSeverity.high,
+          ]),
+        );
+        expect(
+          alerts.every((a) => a.type == ForecastAlertType.current),
+          isTrue,
+        );
       });
     });
 
@@ -1456,6 +1668,38 @@ void main() {
       expect(note.severity, ForecastAlertSeverity.moderate);
       expect(note.start, h(8));
       expect(note.end, h(9));
+    });
+
+    test('given the current direction transitions into awayFromShore '
+        'between the current hour and the next, buildNextHourNote -> a '
+        'high-severity note for it (issue #490)', () {
+      final note = buildNextHourNote(
+        weather: const [],
+        sea: [
+          aSeaHourly(time: h(8), currentDirection: 0), // alongShore
+          aSeaHourly(time: h(9), currentDirection: 90), // -> awayFromShore
+        ],
+        seawardBearingDegrees: 90,
+        now: DateTime(2024, 1, 1, 8, 30),
+      );
+
+      expect(note, isNotNull);
+      expect(note!.type, ForecastAlertType.current);
+      expect(note.severity, ForecastAlertSeverity.high);
+    });
+
+    test('given seawardBearingDegrees is null, buildNextHourNote -> no '
+        'away-from-shore note is built', () {
+      final note = buildNextHourNote(
+        weather: const [],
+        sea: [
+          aSeaHourly(time: h(8), currentDirection: 0),
+          aSeaHourly(time: h(9), currentDirection: 90),
+        ],
+        now: DateTime(2024, 1, 1, 8, 30),
+      );
+
+      expect(note, isNull);
     });
   });
 }

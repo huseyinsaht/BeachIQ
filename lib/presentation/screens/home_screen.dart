@@ -1401,6 +1401,7 @@ class _HomeScreenState extends State<HomeScreen> {
       weather: hourly,
       sea: upcomingSeaHourly,
       daylight: weatherData?.daylightWindows ?? const [],
+      seawardBearingDegrees: seawardBearingDegrees,
       now: effectiveNow,
     );
     // #229: a single "what changes in the next hour" note, based on the
@@ -1408,6 +1409,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final nextHourNote = buildNextHourNote(
       weather: hourly,
       sea: upcomingSeaHourly,
+      seawardBearingDegrees: seawardBearingDegrees,
       now: effectiveNow,
     );
 
@@ -1829,6 +1831,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       unitSystem,
                     ),
                     time: entry.time,
+                    conditionDescription: weatherCodeDescription(
+                      entry.weatherCode,
+                    ),
                   );
                 },
               ),

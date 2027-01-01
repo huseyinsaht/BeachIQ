@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:beachiq/data/models/depth_profile.dart';
 import 'package:beachiq/data/models/sea_condition.dart';
+import 'package:beachiq/data/models/weather_code.dart';
 import 'package:beachiq/data/models/weather_condition.dart';
 import 'package:beachiq/data/repositories/marine_repository.dart';
 import 'package:beachiq/data/repositories/weather_repository.dart';
@@ -502,6 +503,113 @@ void main() {
         expect(find.textContaining('Waves cross'), findsOneWidget);
       },
     );
+
+    testWidgets('given a nearby beach with geometry/amenities and a current '
+        'direction that turns away from shore, the Forecast screen includes '
+        'the away-from-shore alert (issue #490: seawardBearingDegrees is '
+        'forwarded to the alert builders)', (tester) async {
+      // The amenity sits due south of the geometry centroid (same
+      // longitude), so the derived seaward bearing is exactly 0°
+      // (north) -- a beach facing due north.
+      final nearbyClient = FakeHttpClient()
+        ..queueJson(
+          host: 'overpass-api.de',
+          json: {
+            'elements': [
+              {
+                'type': 'way',
+                'id': 1,
+                'tags': {
+                  'natural': 'beach',
+                  'name': 'North-Facing Beach',
+                  'addr:city': 'Cesme',
+                  'fee': 'no',
+                },
+                'geometry': [
+                  {'lat': 38.4010, 'lon': 26.40},
+                  {'lat': 38.4012, 'lon': 26.40},
+                  {'lat': 38.4014, 'lon': 26.40},
+                ],
+              },
+              {
+                'type': 'node',
+                'id': 2,
+                'lat': 38.4000,
+                'lon': 26.40,
+                'tags': {'amenity': 'parking'},
+              },
+            ],
+          },
+        )
+        ..queueJson(
+          host: 'marine-api.open-meteo.com',
+          json: [
+            {
+              'current': {
+                'wave_height': 0.5,
+                'wave_direction': 180,
+                'wave_period': 5,
+                'sea_surface_temperature': 24.0,
+              },
+            },
+          ],
+        );
+      SharedPreferences.setMockInitialValues({});
+      final nearbyBeachesProvider = NearbyBeachesProvider(
+        OverpassService(nearbyClient),
+        BeachCache(await SharedPreferences.getInstance()),
+        MarineBatchService(nearbyClient),
+        debounceDuration: const Duration(milliseconds: 1),
+      );
+      addTearDown(nearbyBeachesProvider.dispose);
+
+      final weatherProvider = await aLoadedWeatherProvider(
+        aWeatherCondition(hourly: [aWeatherHourly(time: h(9))]),
+      );
+      final marineProvider = await aLoadedMarineProvider(
+        aSeaCondition(
+          hourly: [
+            // alongShore relative to the 0° seaward bearing above.
+            aSeaHourly(time: h(9), currentDirection: 90),
+            // -> awayFromShore (exactly at the seaward bearing itself).
+            aSeaHourly(time: h(10), currentDirection: 0),
+          ],
+        ),
+      );
+      final sheetController = DraggableScrollableController();
+
+      await pumpApp(
+        tester,
+        HomeScreen(
+          weatherProvider: weatherProvider,
+          marineProvider: marineProvider,
+          nearbyBeachesProvider: nearbyBeachesProvider,
+          now: () => now,
+          sheetController: sheetController,
+        ),
+      );
+      // Let HomeScreen's own initial pick (Çeşme default) resolve so
+      // `nearbyBeachesProvider.beaches` is populated before asserting.
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.pump(const Duration(milliseconds: 10));
+
+      expect(nearbyBeachesProvider.beaches, isNotEmpty);
+
+      await openForecastScreen(tester, sheetController);
+
+      expect(find.byType(ForecastAlertList), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ForecastAlertList),
+          matching: find.byIcon(Icons.speed),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Current turns away from shore'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('given a wind crossing more than 24 hours out (issue #273: '
         'forecast_days=14 widened the raw hourly series to up to 14 days), '
@@ -2466,6 +2574,53 @@ void main() {
 
         expect(find.byType(CircularProgressIndicator), findsNothing);
         expect(find.byType(HourlyForecastItem), findsOneWidget);
+      },
+    );
+  });
+
+  group('HomeScreen hourly forecast semantics (issue #484)', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    testWidgets(
+      'given an hourly entry, passes a real weatherCodeDescription through '
+      'to HourlyForecastItem, exposed as one semantics node',
+      (tester) async {
+        final weatherProvider = await aLoadedWeatherProvider(
+          aWeatherCondition(
+            hourly: [
+              aWeatherHourly(
+                time: DateTime(2026, 7, 1, 12),
+                weatherCode: 3,
+                temperature: 28,
+              ),
+            ],
+          ),
+        );
+        final sheetController = DraggableScrollableController();
+
+        await pumpApp(
+          tester,
+          HomeScreen(
+            weatherProvider: weatherProvider,
+            now: () => DateTime(2026, 7, 1, 12),
+            sheetController: sheetController,
+          ),
+        );
+        await expandSheet(tester, sheetController);
+
+        final item = tester.widget<HourlyForecastItem>(
+          find.byType(HourlyForecastItem).first,
+        );
+        expect(item.conditionDescription, weatherCodeDescription(3));
+        expect(
+          find.bySemanticsLabel(
+            '${item.timeLabel}: ${item.conditionDescription}, '
+            '${item.temperature}',
+          ),
+          findsOneWidget,
+        );
       },
     );
   });
